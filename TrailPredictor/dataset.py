@@ -7,17 +7,17 @@ from warnings import warn
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from TrailPredictor.features import split_test_train
 from TrailPredictor.activities import RunningActivities
 from TrailPredictor.features import (
-    assign_heart_rate_zones,
-    build_features,
-    create_dataset,
     HEART_RATE_ZONES,
     WINDOWS_KM,
     HearthRateZone,
+    assign_heart_rate_zones,
+    build_features,
+    create_dataset,
+    split_test_train,
 )
 from TrailPredictor.hashing import hash_dataframe
 from TrailPredictor.load_fit import ProgressCallback
@@ -27,23 +27,21 @@ from TrailPredictor.utils import COMPUTED_DIR
 # Never used as predictors: identifiers, raw time information (elapsed_time and
 # timestamp give the pace directly), heart rate (consequence of the effort),
 # GPS position (allows to memorise the races) and all the targets.
-META_COLUMNS = [
+META_COLUMNS = (
     "activity_id",
     "name",
     "segment",
     "timestamp",
-    "heart_rate",
     "elapsed_time",
     "position_lat",
     "position_long",
-]
-CATEGORICAL_COLUMNS = ["heart_rate_zone", "drop_category"]
+)
+CATEGORICAL_COLUMNS = ("heart_rate_zone", "drop_category")
 
-TARGET_COLUMNS = list(TARGETS)
 # prediction columns (e.g. "pace_pred") must never leak into the predictors
-PREDICTION_COLUMNS = [f"{t}_pred" for t in TARGETS]
-EXCLUDED_COLUMNS = set(META_COLUMNS + TARGET_COLUMNS + PREDICTION_COLUMNS)
-ROW_KEY_COLUMNS = ["activity_id", "segment"]  # identify a segment
+PREDICTION_COLUMNS = tuple(f"{t}_pred" for t in TARGETS)
+EXCLUDED_COLUMNS = set(META_COLUMNS + TARGETS + PREDICTION_COLUMNS)
+ROW_KEY_COLUMNS = ("activity_id", "segment")  # identify a segment
 
 
 def infer_segment_width(data: pd.DataFrame) -> float:
@@ -386,7 +384,7 @@ class Dataset:  # pylint: disable=too-many-public-methods
         for feature in features:
             if feature not in self._data.columns:
                 raise ValueError(f"Feature '{feature}' not found in dataset.")
-            if feature in TARGET_COLUMNS + PREDICTION_COLUMNS:
+            if feature in TARGETS + PREDICTION_COLUMNS:
                 raise ValueError(f"'{feature}' cannot be used as a predictor.")
         self._features = features.copy()
 

@@ -14,7 +14,7 @@ from TrailPredictor.minetti import cost_of_running, cost_of_walking
 
 WINDOWS_KM = (1, 3, 5, 10)
 FEATURES_SUFFIXES = ("done", "remaining")
-
+FEATURES_ORIENTATION_NAME = ("back", "front")
 
 HearthRateZone = Literal[
     "Unknown",
