@@ -19,7 +19,6 @@ __pycache__/
 .ruff_cache/
 
 # IDEs and editors
-.vscode/
 .github/
 .claude/*
 !.claude/CLAUDE.md
