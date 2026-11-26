@@ -20,6 +20,7 @@ import pandas as pd
 import streamlit as st
 
 from TrailPredictor.dataset import Dataset
+from TrailPredictor.features import SEGMENT_WIDTHS_M
 from TrailPredictor.modeling.heart_rate import (
     REFERENCE_CUTS,
     SavedHeartRateResult,
@@ -558,8 +559,8 @@ def main() -> None:
     max_distance = st.sidebar.number_input(
         "Distance maximale (km)", min_value=2, max_value=300, value=60, step=1
     )
-    segment_width = st.sidebar.number_input(
-        "Taille des segments (m)", min_value=100, max_value=5000, value=1000, step=100
+    segment_width = st.sidebar.select_slider(
+        "Taille des segments (m)", options=SEGMENT_WIDTHS_M, value=1000
     )
     target_name = st.sidebar.selectbox("Cible", TARGETS, index=0)
     try:

@@ -7,8 +7,11 @@ import pytest
 from TrailPredictor.features import (
     HEART_RATE_ZONES,
     OUT_OF_ZONES_LABEL,
+    SEGMENT_WIDTHS_M,
+    WINDOWS_KM,
     assign_heart_rate_zones,
     build_features,
+    window_segments,
 )
 
 # --------------------------------------------------------------------------- #
@@ -341,3 +344,58 @@ def test_single_activity_drops_activity_id(dataset):
     out = build_features(single, windows_km=(3,))
     assert "activity_id" not in out.columns
     assert out["distance_total"].tolist() == [4000] * 4
+
+
+# --------------------------------------------------------------------------- #
+# Window length in segments
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("window_km", "segment_width", "expected"),
+    [(1, 1000, 1), (3, 1000, 3), (1, 250, 4), (3, 200, 15), (10, 25, 400)],
+)
+def test_window_segments(window_km, segment_width, expected):
+    assert window_segments(window_km, segment_width) == expected
+
+
+@pytest.mark.parametrize(
+    ("window_km", "segment_width"),
+    [
+        (1, 300),  # 3.33 segments
+        (1, 750),  # 1.33 segments: was rounded to a 750 m window
+        (1, 1500),  # 0.67 segment: was rounded to a 1.5 km window
+        (1, 2000),  # 0.5 segment: was rounded to 0, rolling(0) failed
+        (5, 2000),  # 2.5 segments: was rounded to a 4 km window
+        (1, 0),
+        (1, -100),
+        (1, np.nan),
+    ],
+)
+def test_window_segments_rejects_widths_not_dividing_the_window(
+    window_km, segment_width
+):
+    with pytest.raises(ValueError, match="segment width"):
+        window_segments(window_km, segment_width)
+
+
+def test_segment_widths_divide_every_window():
+    for segment_width in SEGMENT_WIDTHS_M:
+        for window_km in WINDOWS_KM:
+            window_segments(window_km, segment_width)
+
+
+@pytest.mark.parametrize("segment_width", [750.0, 2000.0])
+def test_build_features_rejects_widths_not_dividing_the_windows(
+    make_segments, segment_width
+):
+    segments = make_segments([100.0] * 12, segment_width=segment_width)
+    with pytest.raises(ValueError, match="does not divide the 1 km window"):
+        build_features(segments, windows_km=(1, 3))
+
+
+def test_build_features_window_covers_its_distance(make_segments):
+    """With 250 m segments, the 1 km window sums the 4 previous segments."""
+    altitude = np.arange(8, dtype=np.float64) * 10.0  # +10 m per segment
+    out = build_features(make_segments(altitude, segment_width=250.0), windows_km=(1,))
+    np.testing.assert_allclose(
+        out["altitude_drop_pos_back_1km"], [0, 0, 10, 20, 30, 40, 40, 40]
+    )

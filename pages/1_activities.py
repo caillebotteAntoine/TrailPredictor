@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from TrailPredictor.activities import RunningActivities
+from TrailPredictor.features import SEGMENT_WIDTHS_M
 from TrailPredictor.loading import load_activities
 from TrailPredictor.plot import PlotActivities
 
@@ -134,12 +135,10 @@ def render_sidebar(activities: pd.DataFrame) -> tuple[pd.Series, dict[str, Any]]
 
     st.sidebar.subheader("Options")
     options = {
-        "segment_width": st.sidebar.slider(
+        "segment_width": st.sidebar.select_slider(
             "Taille des segments (m)",
-            5,
-            1000,
-            100,
-            step=5,
+            options=SEGMENT_WIDTHS_M,
+            value=100,
             help="Granularité utilisée pour agréger les données FIT.",
         ),
         "drop_threshold": st.sidebar.slider(

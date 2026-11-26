@@ -13,6 +13,11 @@ from TrailPredictor.loading import load_activities
 from TrailPredictor.minetti import cost_of_running, cost_of_walking
 
 WINDOWS_KM = (1, 3, 5, 10)
+METRES_PER_KM = 1000
+# Segment widths, in metres, that divide every window of WINDOWS_KM, so that a
+# window covers exactly the distance in its name. Above 1 km a segment is
+# wider than the shortest window.
+SEGMENT_WIDTHS_M = (10, 20, 25, 50, 100, 200, 250, 500, 1000)
 FEATURES_SUFFIXES = ("done", "remaining")
 FEATURES_ORIENTATION_NAME = ("back", "front")
 
@@ -185,6 +190,51 @@ def split_test_train(
     return train_data, test_data
 
 
+def window_segments(window_km: float, segment_width: float) -> int:
+    """Convert a window length into a number of segments.
+
+    The window must be a whole number (at least one) of segments: otherwise
+    the window sums would cover another distance than the one in the name of
+    the feature (e.g. one 750 m segment for a 1 km window).
+
+    Parameters
+    ----------
+    window_km : float
+        Window length, in km.
+    segment_width : float
+        Segment length, in metres.
+
+    Returns
+    -------
+    int
+        Number of segments in the window, at least 1.
+
+    Raises
+    ------
+    ValueError
+        If `segment_width` is not positive or does not divide the window.
+
+    See Also
+    --------
+    SEGMENT_WIDTHS_M : Widths that divide every window of ``WINDOWS_KM``.
+
+    Examples
+    --------
+    >>> window_segments(3, 500)
+    6
+    """
+    if not segment_width > 0:
+        raise ValueError(f"segment width must be positive, got {segment_width}")
+    n_segments = window_km * METRES_PER_KM / segment_width
+    rounded = round(n_segments)
+    if rounded < 1 or not np.isclose(n_segments, rounded):
+        raise ValueError(
+            f"segment width of {segment_width:g} m does not divide the "
+            f"{window_km:g} km window"
+        )
+    return int(rounded)
+
+
 def _window_sum(
     s: pd.Series | SeriesGroupBy, k: int, direction: str = "front"
 ) -> pd.Series:
@@ -299,6 +349,11 @@ def build_features(
         the back / front window sums, the ``slope`` and the Minetti
         ``walking_cost`` / ``running_cost`` relative to flat terrain.
 
+    Raises
+    ------
+    ValueError
+        If the segment width does not divide every window of `windows_km`.
+
     See Also
     --------
     TrailPredictor.minetti.cost_of_running : Running energy cost.
@@ -359,7 +414,7 @@ def build_features(
     x_grp = x.groupby("activity_id")
     for feature in col_features:
         for w in windows_km:
-            k = int(round(w * 1000 / segment_width))
+            k = window_segments(w, segment_width)
             x[f"{feature}_back_{w}km"] = _window_sum(
                 x_grp[feature], k, direction="back"
             )
