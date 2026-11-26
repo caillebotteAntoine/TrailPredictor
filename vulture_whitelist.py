@@ -11,6 +11,7 @@ notebooks stop using it.
 import plotly.graph_objects as go
 
 from TrailPredictor.dataset import Dataset
+from TrailPredictor.features import FEATURES_ORIENTATION_NAME
 from TrailPredictor.modeling import candidates
 from TrailPredictor.modeling.config import ModelConfig
 from TrailPredictor.modeling.heart_rate import HeartRateConfig, ModelingHeartRate
@@ -36,6 +37,7 @@ plot_minetti_curve
 ModelingHeartRate.optimize_zones
 
 # --- Future use in the notebooks
+FEATURES_ORIENTATION_NAME
 candidates.make_models
 PlotActivities.iter_heart_rate_zones
 PlotHeartRate.from_model
