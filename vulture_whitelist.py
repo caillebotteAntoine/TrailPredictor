@@ -16,6 +16,14 @@ from TrailPredictor.modeling import candidates
 from TrailPredictor.modeling.config import ModelConfig
 from TrailPredictor.modeling.heart_rate import HeartRateConfig, ModelingHeartRate
 from TrailPredictor.modeling.lasso import ModelingLasso
+from TrailPredictor.modeling.segment_width import (
+    WidthSelection,
+    assign_folds,
+    out_of_fold_block_times,
+    select_width_one_se,
+    summarize_width_errors,
+    width_errors,
+)
 from TrailPredictor.plot import (
     PlotActivities,
     PlotDataset,
@@ -35,6 +43,12 @@ PlotDataset.vs_prediction
 PlotActivities.error_prediction
 plot_minetti_curve
 ModelingHeartRate.optimize_zones
+assign_folds
+out_of_fold_block_times
+width_errors
+summarize_width_errors
+select_width_one_se
+WidthSelection.best_segment_width_m
 
 # --- Future use in the notebooks
 FEATURES_ORIENTATION_NAME
