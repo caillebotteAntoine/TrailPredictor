@@ -247,7 +247,8 @@ class Dataset:  # pylint: disable=too-many-public-methods
 
         Every feature is scaled except the ``*_ratio`` features, which are
         already in ``[0, 1]`` and the categorical features, which must be
-        one-hot encoded in a separate step.
+        one-hot encoded in a separate step: only the categorical columns that are
+        features are encoded.
 
         Returns
         -------
@@ -268,7 +269,7 @@ class Dataset:  # pylint: disable=too-many-public-methods
         to_onehot = []
         categories = []
         for cat_col in CATEGORICAL_COLUMNS:
-            if cat_col in CATEGORICAL_COLUMNS:
+            if cat_col in self._features:
                 to_onehot.append(cat_col)
 
                 if cat_col == "heart_rate_zone":

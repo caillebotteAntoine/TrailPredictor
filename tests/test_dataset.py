@@ -37,15 +37,28 @@ def test_with_heart_rate_zones_leaves_dataset_unchanged(ds: Dataset) -> None:
 
 def test_with_heart_rate_zones_keeps_target_and_features(ds: Dataset) -> None:
     ds.target = "speed"
-    ds.features = ["slope", "heart_rate_zone"]
+    ds.features = ["slope", "heart_rate_zone", "drop_category"]
 
     zoned = ds.with_heart_rate_zones(TWO_ZONES)
 
     assert zoned.target_name == "speed"
-    assert zoned.features == ["slope", "heart_rate_zone"]
+    assert zoned.features == ["slope", "heart_rate_zone", "drop_category"]
     assert zoned.get_preprocess().transformers[1][1].categories == [
         ["low", "high"],
         ["Flat", "Uphill", "Downhill"],
+    ]
+
+
+def test_preprocess_only_encodes_categorical_features(ds: Dataset) -> None:
+    ds.features = ["slope", "drop_category"]  # heart_rate_zone is not a feature
+
+    encoded = ds.get_preprocess().fit_transform(ds.predictors)
+
+    assert list(encoded.columns) == [
+        "slope",
+        "drop_category_Flat",
+        "drop_category_Uphill",
+        "drop_category_Downhill",
     ]
 
 
