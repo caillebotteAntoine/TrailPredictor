@@ -214,6 +214,7 @@ class RunningActivities:
             """
             return (distance.max() // segment_width + 1) * segment_width
 
+        print(x.head(30))
         x = (
             x.groupby("segment")
             .agg(
@@ -234,6 +235,7 @@ class RunningActivities:
             .reset_index(drop=False)
         )
 
+        print(x.head())
         # convertion of semicircles to degrees for latitude and longitude
         x["position_lat"] = x["position_lat"] * 180 / 2**31
         x["position_long"] = x["position_long"] * 180 / 2**31

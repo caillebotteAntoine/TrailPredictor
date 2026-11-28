@@ -34,6 +34,10 @@ HEART_RATE_ZONES: dict[HearthRateZone, tuple[int, int]] = {
     "Anaérobie (Puiss.)": (189, 210),
 }
 OUT_OF_ZONES_LABEL = "Unknown"  # zone of a missing heart rate, or outside every zone
+DROP_TYPE = ("pos", "neg")
+COST_COLUMNS = ("walking_cost", "running_cost")
+
+ACTIVITY_FEATURES = ("heart_rate", "slope", *COST_COLUMNS)
 
 
 def export_activities(
@@ -267,6 +271,24 @@ def assign_heart_rate_zones(
     return pd.Series(labels, index=heart_rate.index, name="heart_rate_zone")
 
 
+def _add_ratio_columns(x: pd.DataFrame, col_features: tuple[str, ...]) -> pd.DataFrame:
+    # An activity that never climbs (or never descends) has a zero total: its
+    # ratios are set to 0 instead of 0 / 0 = NaN.
+    x = x.copy()
+    for feature in col_features:
+        total = x[f"{feature}_total"].to_numpy(dtype=np.float64)
+        has_total = ~np.isclose(total, 0.0)
+        for suffix in FEATURES_SUFFIXES:
+            col = f"{feature}_{suffix}"
+            x[f"{col}_ratio"] = np.divide(
+                x[col].to_numpy(dtype=np.float64),
+                total,
+                out=np.zeros_like(total),
+                where=has_total,
+            )
+    return x
+
+
 def build_features(
     dataset: pd.DataFrame,
     windows_km: tuple = WINDOWS_KM,
@@ -321,7 +343,7 @@ def build_features(
     x["altitude_drop_neg"] = x["altitude_drop"].clip(upper=0)
     # cumulative of each variable for "done" and "remaining" features
     x_grp = x.groupby("activity_id")
-    col_features = ("altitude_drop_pos", "altitude_drop_neg")
+    col_features = tuple(f"altitude_drop_{dp}" for dp in DROP_TYPE)
     for feature in col_features:
         x[f"{feature}_done"] = x_grp[feature].cumsum()
         x[f"{feature}_total"] = x_grp[feature].transform("sum")
@@ -343,29 +365,17 @@ def build_features(
     # in order to remove the effect of the total value of each variable for each activity.
     # An activity that never climbs (or never descends) has a zero total: its
     # ratios are set to 0 instead of 0 / 0 = NaN.
-    for feature in col_features:
-        total = x[f"{feature}_total"].to_numpy(dtype=np.float64)
-        has_total = ~np.isclose(total, 0.0)
-        for suffix in FEATURES_SUFFIXES:
-            col = f"{feature}_{suffix}"
-            x[f"{col}_ratio"] = np.divide(
-                x[col].to_numpy(dtype=np.float64),
-                total,
-                out=np.zeros_like(total),
-                where=has_total,
-            )
+    x = _add_ratio_columns(x, col_features)
 
     # => sum of each variable for the previous and next k segments
     x_grp = x.groupby("activity_id")
     for feature in col_features:
         for w in windows_km:
             k = int(round(w * 1000 / segment_width))
-            x[f"{feature}_back_{w}km"] = _window_sum(
-                x_grp[feature], k, direction="back"
-            )
-            x[f"{feature}_front_{w}km"] = _window_sum(
-                x_grp[feature], k, direction="front"
-            )
+            for direction in FEATURES_ORIENTATION_NAME:
+                x[f"{feature}_{direction}_{w}km"] = _window_sum(
+                    x_grp[feature], k, direction=direction
+                )
 
     # => Minetti energy cost for running and walking
     x["slope"] = x["altitude_drop"] / segment_width
@@ -389,6 +399,11 @@ def build_features(
     )
 
     x["heart_rate_zone"] = assign_heart_rate_zones(x["heart_rate"], heart_rate_zones)
+
+    # Activity related features (mean)
+    x_grp = x.groupby("activity_id")
+    for feature in ACTIVITY_FEATURES:
+        x[f"{feature}_mean"] = x_grp[feature].transform("mean")
 
     if x["activity_id"].nunique() == 1:
         x = x.drop(columns="activity_id")
